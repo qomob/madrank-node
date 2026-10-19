@@ -1,0 +1,39 @@
+{
+  "name": "@qomob/madrank-node",
+  "version": "0.2.2",
+  "description": "MADRank Usage Node — join the real AI usage ranking from any terminal. Reads local Claude Code / Codex CLI logs, uploads daily aggregates only.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "madrank-node": "bin/madrank-node.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE",
+    "skills"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qomob/madrank-node.git"
+  },
+  "homepage": "https://madrank.ai",
+  "keywords": [
+    "madrank",
+    "ai-usage",
+    "tokens",
+    "claude-code",
+    "codex",
+    "cli",
+    "ranking",
+    "leaderboard"
+  ],
+  "scripts": {
+    "test": "node tools/build-skill.mjs && node --test",
+    "build:skill": "node tools/build-skill.mjs"
+  }
+}
