@@ -6,7 +6,7 @@
  * Gemini CLI / OpenCode / DSH),聚合为日级 token 桶,opt-in 上传 MADRank
  * (协议 v1:只传数字,永不传内容;当天永不外发)。
  *
- * 命令:join(默认)/ scan / status / doctor / share / delete / clear-local /
+ * 命令:join(默认)/ scan / status / doctor / share / top5 / delete / clear-local /
  *      reset-identity / help / version
  * 旗帜:--endpoint · --yes · --dry-run · --json · --days N · --source <id>
  */
@@ -16,12 +16,13 @@ import {
   readOrCreateInstallationId, loadState, saveState, yesterdayYmd,
   dataDir, installationIdPath, clearLocalState, resetIdentity,
 } from '../src/identity.mjs'
+import { top5 } from '../src/top5.mjs'
 import { runSources, formatDoctorReport, totalPrimary } from '../src/doctor.mjs'
-import { mergeDays, dayTotal, selectPendingDays } from '../src/aggregate.mjs'
+import { mergeDays, dayTotal, selectPendingDays, NODE_CLIENT_VERSION } from '../src/aggregate.mjs'
 import { uploadDays, recordUploaded, DEFAULT_ENDPOINT } from '../src/sync.mjs'
 import { fetchShareToken, buildShareUrl, buildShareText, fetchRaceMe } from '../src/share.mjs'
 
-const VERSION = '0.2.1'
+const VERSION = NODE_CLIENT_VERSION
 const UTM = 'node-cli'
 
 function parseArgs(argv) {
@@ -33,6 +34,7 @@ function parseArgs(argv) {
     else if (a === '--days') flags.days = parseInt(argv[++i], 10) || undefined
     else if (a === '--source') flags.source = argv[++i]
     else if (a === '--yes' || a === '-y') flags.yes = true
+    else if (a === '--withdraw') flags.withdraw = true
     else if (a === '--dry-run') flags.dryRun = true
     else if (a === '--json') flags.json = true
     else if (a === '--reconcile') flags.reconcile = true
@@ -65,9 +67,10 @@ function weekTotals(days, maxYmd) {
   for (const [ymd, day] of Object.entries(days)) {
     if (ymd > maxYmd || ymd < min) continue
     for (const [name, b] of Object.entries(day)) {
-      const p = b.inputTokens + b.outputTokens
+      const p = (b.inputTokens ?? 0) + (b.cacheWrite ?? 0) + (b.outputTokens ?? 0)
       total += p
-      cached += b.cacheReadTokens + b.cacheWriteTokens
+      // cacheWrite 已计入输入侧计费主口径(total);cached 仅统计 cacheRead 对齐服务端独立桶,避免双算
+      cached += b.cacheRead ?? 0
       models.set(name, (models.get(name) ?? 0) + p)
     }
   }
@@ -137,6 +140,14 @@ async function cmdJoin(flags, { dry } = {}) {
       pendingDays: toSend.length, skippedDays: skipped.length,
     }
     if (!dry && !flags.dryRun) {
+      if (toSend.length > 0 && !flags.yes) {
+        payload.aborted = true
+        payload.reason = 'confirmation-required'
+        payload.uploaded = false
+        process.exitCode = 2
+        console.log(JSON.stringify(payload, null, 2))
+        return
+      }
       const up = toSend.length > 0
         ? await uploadDays({ anonId, days, dates: toSend, endpoint: flags.endpoint })
         : { outcomes: [], race: null, raceMe: null }
@@ -146,6 +157,7 @@ async function cmdJoin(flags, { dry } = {}) {
         saveState(state)
       }
       const token = await ensureShareToken(state, anonId, flags.endpoint)
+      payload.uploaded = toSend.length > 0 && up.outcomes.every((o) => o.ok)
       payload.race = up.raceMe
       payload.shareUrl = buildShareUrl(token.ok ? token.shareToken : null, flags.endpoint, flags.utmSource ?? UTM)
       payload.failed = up.outcomes.filter((o) => !o.ok)
@@ -222,10 +234,10 @@ async function cmdStatus(flags) {
   const scans = await runSources(flags.source)
   const maxYmd = yesterdayYmd()
   const state = loadState()
-  const id = readOrCreateInstallationId()
+  readOrCreateInstallationId()
   if (flags.json) {
     console.log(JSON.stringify({
-      identitySuffix: id.slice(-4),
+      maskAnon: state.maskAnon ?? null,
       sources: scans.map((s) => ({ source: s.source, detected: s.detected, parserVersion: s.parserVersion, week7d: weekTotals(s.days, maxYmd).total })),
       uploadedDays: Object.keys(state.uploadedTotals).length,
     }, null, 2))
@@ -364,6 +376,8 @@ USAGE
   madrank-node status                   per-source 7-day totals + identity
   madrank-node doctor [--reconcile]     source health & parser trust report
   madrank-node share                    your share link (OG social card)
+  madrank-node top5                     private link for your 7-day rank and product
+  madrank-node top5 --withdraw          withdraw even when submissions are paused
   madrank-node delete                   delete your anonymous rows on MADRank
   madrank-node clear-local              clear local node state only
   madrank-node reset-identity           new anonymous participant identity
@@ -388,6 +402,14 @@ switch (command) {
   case 'scan': await cmdJoin(flags, { dry: true }); break
   case 'status': await cmdStatus(flags); break
   case 'doctor': await cmdDoctor(flags); break
+  case 'top5':
+    try {
+      await top5(flags, confirm)
+    } catch (error) {
+      console.error('Top 5: ' + error.message)
+      process.exitCode = 1
+    }
+    break
   case 'share': await cmdShare(flags); break
   case 'delete': await cmdDelete(flags); break
   case 'clear-local': await cmdClearLocal(flags); break

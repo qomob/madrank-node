@@ -29,7 +29,7 @@ carries a confidence level (exact / derived). Run `madrank-node doctor` to see
 per-source health, duplicate/invalid/placeholder counts, and warnings — parser
 trust is observable, not hidden.
 
-Primary metric (identical for everyone): **7-day uncached tokens** = uncached input + output.
+Primary metric (identical for everyone): **7-day uncached tokens** = uncached input + cache-write + output.
 Cache reads are tracked separately and never counted.
 
 ## What it shares — and never shares
@@ -51,6 +51,8 @@ madrank-node scan           # local scan only, no upload
 madrank-node status         # per-source 7-day totals + public mask
 madrank-node doctor         # source health & parser trust report
 madrank-node share          # your share link (OG social card included)
+madrank-node top5           # request a private 15-minute management link
+madrank-node top5 --withdraw  # withdraw your product and revoke management links
 madrank-node delete         # remove your anonymous rows from MADRank
 madrank-node clear-local    # clear local node state only
 madrank-node reset-identity # new anonymous participant identity
@@ -70,9 +72,15 @@ If you use both, you are still a single participant — daily totals merge by mo
 Paste it anywhere — social platforms render an auto-generated card with your rank,
 7-day tokens, and top model, linking to the live leaderboard.
 
+## Manage a Top 5 product
+
+Run `madrank-node top5` on the device you synced. Confirm the destination before sending your installation ID. Open the link in your own browser. Anyone with the private link can act on your product until it expires or is revoked. Keep it out of screenshots, logs and public shares, including when using `--json`.
+
+The Top 5 commands require a server with the product API. If submissions are paused, `madrank-node top5 --withdraw` still works. Withdrawing keeps the product hidden on return to the Top 5.
+
 ## Privacy architecture
 
-- Raw installation UUID never leaves your machine; the server stores only `sha256(salt + id)`.
+- Your random installation UUID is sent over TLS only when syncing, fetching a share token, deleting data, or claiming a Top 5 product link; the server hashes it (`sha256(salt + id)`) before storing and never persists or exposes the raw UUID.
 - Daily aggregates are monotonic-upserted; replaying the CLI cannot inflate your numbers.
 - Ranked rows are anonymous (`••XXXX`); claiming a public identity is always opt-in, elsewhere.
 - Protocol v1 is frozen and documented at [madrank.ai/privacy](https://madrank.ai/privacy).

@@ -8,8 +8,16 @@
  *   days[].models 是 OBJECT 映射(不是数组;P0-2 联调抓出的形状坑)
  */
 
+import { readFileSync } from 'node:fs'
+
+function readPackageVersion() {
+  return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+}
+
 export const USAGE_SCHEMA_VERSION = 1
-export const NODE_CLIENT_VERSION = '0.2.1'
+export const NODE_CLIENT_VERSION = typeof __MADRANK_NODE_VERSION__ === 'string'
+  ? __MADRANK_NODE_VERSION__
+  : readPackageVersion()
 /** 协议单请求上限(服务端 INGEST_MAX_DAYS_PER_REQUEST)。 */
 export const MAX_DAYS_PER_REQUEST = 30
 
@@ -36,21 +44,23 @@ export function mergeDays(sources) {
       const day = (merged[ymd] ??= {})
       for (const [name, b] of Object.entries(models)) {
         const t = (day[name] ??= { inputTokens: 0, cacheWrite: 0, cacheRead: 0, outputTokens: 0, requests: 0 })
-        t.inputTokens += b.inputTokens
-        t.cacheWrite += b.cacheWrite
-        t.cacheRead += b.cacheRead
-        t.outputTokens += b.outputTokens
-        t.requests += b.requests
+        t.inputTokens += b.inputTokens ?? 0
+        t.cacheWrite += b.cacheWrite ?? 0
+        t.cacheRead += b.cacheRead ?? 0
+        t.outputTokens += b.outputTokens ?? 0
+        t.requests += b.requests ?? 0
       }
     }
   }
   return merged
 }
 
-/** 某日主指标总量(uncached input + output;与排名公式一致)。 */
+/** 某日主指标总量(uncached input + cache-write + output;与 wire / 排名口径一致)。 */
 export function dayTotal(models) {
   let t = 0
-  for (const b of Object.values(models)) t += b.inputTokens + b.outputTokens
+  for (const b of Object.values(models)) {
+    t += (b.inputTokens ?? 0) + (b.cacheWrite ?? 0) + (b.outputTokens ?? 0)
+  }
   return t
 }
 
@@ -62,10 +72,10 @@ export function composeDaysWire(days, dates) {
       Object.entries(days[ymd]).map(([name, b]) => [
         name,
         {
-          input: b.inputTokens + b.cacheWrite, // 计费口径:cache-write 属输入侧
-          cacheRead: b.cacheRead,
-          output: b.outputTokens,
-          requests: b.requests,
+          input: (b.inputTokens ?? 0) + (b.cacheWrite ?? 0), // 计费口径:cache-write 属输入侧
+          cacheRead: b.cacheRead ?? 0,
+          output: b.outputTokens ?? 0,
+          requests: b.requests ?? 0,
         },
       ]),
     ),

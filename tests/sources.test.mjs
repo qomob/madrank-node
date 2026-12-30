@@ -85,9 +85,10 @@ test('aggregate: merge + wire payload caliber (input includes cacheWrite)', () =
   const days = mergeDays([{
     '2026-09-01': { 'm': { inputTokens: 100, cacheWrite: 20, cacheRead: 900, outputTokens: 50, requests: 2 } },
   }])
-  assert.equal(dayTotal(days['2026-09-01']), 150)
+  assert.equal(dayTotal(days['2026-09-01']), 170)
   const wire = composeDaysWire(days, ['2026-09-01'])
   assert.deepEqual(wire[0].models.m, { input: 120, cacheRead: 900, output: 50, requests: 2 })
+  assert.equal(wire[0].models.m.input + wire[0].models.m.output, dayTotal(days['2026-09-01']))
   assert.equal(Object.keys(wire[0].models).length, 1) // OBJECT 映射非数组
 })
 

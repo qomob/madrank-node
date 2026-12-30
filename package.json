@@ -1,6 +1,6 @@
 {
   "name": "@qomob/madrank-node",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "MADRank Usage Node — join the real AI usage ranking from any terminal. Reads local Claude Code / Codex CLI logs, uploads daily aggregates only.",
   "license": "MIT",
   "type": "module",
@@ -25,11 +25,15 @@
   "keywords": [
     "madrank",
     "ai-usage",
+    "token-usage",
     "tokens",
     "claude-code",
     "codex",
+    "opencode",
+    "gemini-cli",
     "cli",
     "ranking",
+    "llm-ranking",
     "leaderboard"
   ],
   "scripts": {

@@ -1,4 +1,4 @@
-// MADRank sync skill collector — @qomob/madrank-node@0.2.2
+// MADRank sync skill collector — @qomob/madrank-node@0.3.0
 // Single self-contained artifact; do not edit by hand.
 // sha256 pins this file; collect.mjs refuses --sync on mismatch.
 import { createHash, randomUUID } from "node:crypto";
@@ -14,7 +14,8 @@ import { homedir } from "node:os";
 * (~/.madrank/usage/installation-id)。同一台机器上插件与本 CLI
 * 是同一个节点 —— 服务端 (anonId, date) 单调 upsert 保证按日取
 * 最大值,不双计(anonId 相同即同一行 usage_days)。
-* 原始安装 UUID 永不上传;服务端加盐哈希后才落库(protocol v1)。
+* 原始安装 UUID 仅通过 TLS 传输用于上报、whoami、删除与 Top 5 认领;
+* 服务端加盐哈希后才落库,永不以明文存储或对外返回(protocol v1)。
 */
 function dataDir() {
 	return process.env.MADRANK_USAGE_DIR ?? join(homedir(), ".madrank", "usage");
@@ -95,19 +96,19 @@ function mergeDays(sources) {
 				outputTokens: 0,
 				requests: 0
 			};
-			t.inputTokens += b.inputTokens;
-			t.cacheWrite += b.cacheWrite;
-			t.cacheRead += b.cacheRead;
-			t.outputTokens += b.outputTokens;
-			t.requests += b.requests;
+			t.inputTokens += b.inputTokens ?? 0;
+			t.cacheWrite += b.cacheWrite ?? 0;
+			t.cacheRead += b.cacheRead ?? 0;
+			t.outputTokens += b.outputTokens ?? 0;
+			t.requests += b.requests ?? 0;
 		}
 	}
 	return merged;
 }
-/** 某日主指标总量(uncached input + output;与排名公式一致)。 */
+/** 某日主指标总量(uncached input + cache-write + output;与 wire / 排名口径一致)。 */
 function dayTotal(models) {
 	let t = 0;
-	for (const b of Object.values(models)) t += b.inputTokens + b.outputTokens;
+	for (const b of Object.values(models)) t += (b.inputTokens ?? 0) + (b.cacheWrite ?? 0) + (b.outputTokens ?? 0);
 	return t;
 }
 /** 聚合形状 → wire payload 的 days 段(≤30 日/请求由 sync 分块)。 */
@@ -115,10 +116,10 @@ function composeDaysWire(days, dates) {
 	return dates.map((ymd) => ({
 		date: ymd,
 		models: Object.fromEntries(Object.entries(days[ymd]).map(([name, b]) => [name, {
-			input: b.inputTokens + b.cacheWrite,
-			cacheRead: b.cacheRead,
-			output: b.outputTokens,
-			requests: b.requests
+			input: (b.inputTokens ?? 0) + (b.cacheWrite ?? 0),
+			cacheRead: b.cacheRead ?? 0,
+			output: b.outputTokens ?? 0,
+			requests: b.requests ?? 0
 		}]))
 	}));
 }
@@ -894,7 +895,7 @@ async function uploadDays({ anonId, days, dates, endpoint = DEFAULT_ENDPOINT, fe
 		const body = {
 			anonId,
 			schemaVersion: 1,
-			sourceClientVersion: clientVersion ?? "0.2.1",
+			sourceClientVersion: clientVersion ?? "0.3.0",
 			days: composeDaysWire(days, chunk)
 		};
 		let ok = false;
@@ -1054,7 +1055,7 @@ function parseArgs(argv) {
 async function run() {
 	const flags = parseArgs(process.argv.slice(2));
 	const channel = /^[a-z0-9-]{1,24}$/.test(flags.channel) ? flags.channel : "claude-code";
-	const clientVersion = "skill:" + channel + "@0.2.1";
+	const clientVersion = "skill:" + channel + "@0.3.0";
 	const anonId = readOrCreateInstallationId();
 	const state = loadState();
 	const scans = await runSources(flags.source);

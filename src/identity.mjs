@@ -5,7 +5,8 @@
  * (~/.madrank/usage/installation-id)。同一台机器上插件与本 CLI
  * 是同一个节点 —— 服务端 (anonId, date) 单调 upsert 保证按日取
  * 最大值,不双计(anonId 相同即同一行 usage_days)。
- * 原始安装 UUID 永不上传;服务端加盐哈希后才落库(protocol v1)。
+ * 原始安装 UUID 仅通过 TLS 传输用于上报、whoami、删除与 Top 5 认领;
+ * 服务端加盐哈希后才落库,永不以明文存储或对外返回(protocol v1)。
  */
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, rmSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'

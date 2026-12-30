@@ -27,6 +27,11 @@ mkdirSync(dirname(SCRIPT_OUT), { recursive: true })
 const bundle = await rolldown({
   input: join(pkgRoot, 'src', 'skill-entry.mjs'),
   platform: 'node',
+  transform: {
+    define: {
+      __MADRANK_NODE_VERSION__: JSON.stringify(pkg.version),
+    },
+  },
 })
 await bundle.write({ file: SCRIPT_OUT, format: 'esm', banner: BANNER })
 

@@ -181,11 +181,11 @@ test('runSources: 坏目录不抛错;doctor 报告含汇总行', async () => {
   assert.ok(report.includes('reconcile:'))
 })
 
-test('mergeDays: 五源同名模型跨源合并后 primary 口径不变', () => {
+test('mergeDays: 五源同名模型跨源合并后 primary 口径含 cacheWrite', () => {
   const merged = mergeDays([
-    { '2026-09-01': { 'gpt-5-codex': { inputTokens: 100, outputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 10, requests: 1 } } },
-    { '2026-09-01': { 'gpt-5-codex': { inputTokens: 200, outputTokens: 60, cacheReadTokens: 5, cacheWriteTokens: 0, requests: 2 } } },
+    { '2026-09-01': { 'gpt-5-codex': { inputTokens: 100, outputTokens: 40, cacheRead: 0, cacheWrite: 10, requests: 1 } } },
+    { '2026-09-01': { 'gpt-5-codex': { inputTokens: 200, outputTokens: 60, cacheRead: 5, cacheWrite: 0, requests: 2 } } },
   ])
-  assert.equal(dayTotal(merged['2026-09-01']), 100 + 40 + 200 + 60)
+  assert.equal(dayTotal(merged['2026-09-01']), 100 + 10 + 40 + 200 + 60)
   assert.equal(merged['2026-09-01']['gpt-5-codex'].requests, 3)
 })

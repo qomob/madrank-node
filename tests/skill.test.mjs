@@ -7,8 +7,8 @@ import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { resolveSourceId } from '../src/doctor.mjs'
 
-const ARTIFACT = join(import.meta.dirname, '..', 'skills', 'madrank-sync', 'scripts', 'collect.mjs')
-const SHA = ARTIFACT + '.sha256'
+const sourceArtifact = join(import.meta.dirname, '..', 'skills', 'madrank-sync', 'scripts', 'collect.mjs')
+let ARTIFACT, SHA
 
 const claudeLine = (id, ts, inTok, out, cr, cw, model) => JSON.stringify({
   type: 'assistant', uuid: id, timestamp: ts,
@@ -31,6 +31,10 @@ function fixtureDays() {
 let env, work
 before(() => {
   work = mkdtempSync(join(tmpdir(), 'madrank-skill-'))
+  ARTIFACT = join(work, 'collect.mjs')
+  SHA = ARTIFACT + '.sha256'
+  writeFileSync(ARTIFACT, readFileSync(sourceArtifact))
+  writeFileSync(SHA, readFileSync(sourceArtifact + '.sha256'))
   env = { ...process.env, MADRANK_USAGE_DIR: work, MADRANK_CLAUDE_DIR: join(work, 'claude') }
 })
 after(() => { try { rmSync(work, { recursive: true, force: true }) } catch { /* ignore */ } })
@@ -50,7 +54,10 @@ function runCollect(args, extraEnv = {}) {
 
 async function withServer(handler, fn) {
   const srv = createServer(handler)
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r))
+  await new Promise((resolve, reject) => {
+    srv.once('error', reject)
+    srv.listen(0, '127.0.0.1', resolve)
+  })
   srv.keepAliveTimeout = 100
   srv.unref?.()
   try {
